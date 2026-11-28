@@ -1,0 +1,51 @@
+services:
+  wings:
+    image: calagopus/wings:latest
+    restart: unless-stopped
+    environment:
+      TZ: "Europe/Berlin"
+      WINGS_UID: 988
+      WINGS_GID: 988
+      WINGS_USERNAME: calagopus
+    dns:
+      - 1.1.1.1
+      - 1.0.0.1
+    # host pid lets wings reach server containers' network namespaces (bandwidth limits),
+    # host cgroup lets it resolve their cgroups for resource stats and cfs burst
+    pid: host
+    # ZFS disk limiter + ZFS snapshot backups: wings needs the zfs control device and
+    # mount privileges to create/mount one dataset per server and take snapshots
+    privileged: true
+    # wings itself must never run under Kata (needs host pid/cgroup/net, /dev/zfs, mount propagation)
+    runtime: runc
+    devices:
+      - /dev/zfs:/dev/zfs
+    cgroup: host
+    volumes:
+      # Wings reaches Docker only through calagopus-docker-proxy (host systemd service), which
+      # starts server + installer containers under Kata and everything else on Docker's default (runc).
+      # Mount the directory, not the socket file, so proxy restarts don't leave a stale mount.
+      - "/run/calagopus-docker-proxy/:/var/run/calagopus-docker-proxy/"
+      - "/var/lib/docker/containers/:/var/lib/docker/containers/"
+      # this is exclusively for the main wings configuration file, called config.yml
+      - "./config/:/etc/calagopus-wings/"
+      # if you split /var/lib/calagopus-wings up, make sure the following paths are all still covered by a volume:
+      # /var/lib/calagopus-wings/volumes (used for storing server files)
+      # /var/lib/calagopus-wings/diffs (used for storing file history diffs)
+      # /var/lib/calagopus-wings/vmounts (used for storing temporary mountpoints, DO NOT put this on a tmpfs, thats why its separate)
+      # /var/lib/calagopus-wings/archives (unused for wings-rs currently, may get a future use)
+      # /var/lib/calagopus-wings/backups (used for storing local backups of servers)
+      # /var/lib/calagopus-wings/tmp (used for staging installation scripts and extracted binaries)
+      # rshared: ZFS datasets wings creates/mounts inside this container must propagate to the
+      # host, otherwise docker would bind-mount the empty underlying dirs into server containers
+      - type: bind
+        source: /var/lib/calagopus-wings/
+        target: /var/lib/calagopus-wings/
+        bind:
+          propagation: rshared
+      - "./logs/:/var/log/calagopus-wings/"
+      # do not mount directly to /etc/ssl/certs (right side), this will cause certificate issues within the container
+      - "/etc/ssl/certs/wings/:/etc/ssl/certs/wings/:ro"
+    ports:
+      - 8080:8080
+      - 2022:2022

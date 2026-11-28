@@ -1,0 +1,11 @@
+# Changes to Wings' config.yml (/etc/calagopus-wings/config.yml inside the container,
+# ./config/config.yml next to compose.yml). Only these keys differ from a stock config.
+
+system:
+  # One ZFS dataset per server (<pool>/server-<uuid>) with refquota = disk limit.
+  # Required by the ZFS snapshot backup driver.
+  disk_limiter_mode: zfs_dataset
+
+docker:
+  # Talk to Docker through calagopus-docker-proxy instead of /var/run/docker.sock.
+  socket: /var/run/calagopus-docker-proxy/docker.sock

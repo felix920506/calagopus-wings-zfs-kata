@@ -1,0 +1,5 @@
+{
+  "runtimes": {
+    "kata": { "runtimeType": "io.containerd.kata.v2" }
+  }
+}

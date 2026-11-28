@@ -1,0 +1,21 @@
+[Unit]
+Description=Docker API proxy for Calagopus Wings (routes server containers to Kata)
+# Wings' container mounts /run/calagopus-docker-proxy, so be up before Docker starts it.
+Before=docker.service
+After=local-fs.target
+
+[Service]
+ExecStart=/usr/local/bin/calagopus-docker-proxy \
+  -listen /run/calagopus-docker-proxy/docker.sock \
+  -upstream /var/run/docker.sock \
+  -volumes /var/lib/calagopus-wings/volumes/ \
+  -runtime kata
+RuntimeDirectory=calagopus-docker-proxy
+RuntimeDirectoryMode=0750
+# Keep the directory (and so Wings' bind mount of it) valid across proxy restarts.
+RuntimeDirectoryPreserve=yes
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target
